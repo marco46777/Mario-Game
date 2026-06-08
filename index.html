@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mini Mario Game</title>
+
+  <link rel="icon" href="/image/2325364_93080.gif" type="image/gif">
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+    body{
+      margin:0;
+      background:#326096;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      height:100vh;
+      overflow:hidden;
+    }
+
+    canvas{
+      display:block;
+    }
+  </style>
+</head>
+
+<audio id="bgMusic" loop>
+  <source src="/archives mp3/back.mp3" type="audio/mpeg">
+</audio>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioContext();
+
+function playCoinSound() {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  [
+    { freq: 988, start: 0, dur: 0.08 },
+    { freq: 1319, start: 0.08, dur: 0.12 }
+  ].forEach(({ freq, start, dur }) => {
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.type = 'square';
+
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + start);
+
+    gain.gain.setValueAtTime(0.18, audioCtx.currentTime + start);
+
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      audioCtx.currentTime + start + dur
+    );
+
+    osc.start(audioCtx.currentTime + start);
+    osc.stop(audioCtx.currentTime + start + dur);
+  });
+}
+
+function playJumpSound() {
+
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.type = 'square';
+
+  osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(
+    700,
+    audioCtx.currentTime + 0.12
+  );
+
+  gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    audioCtx.currentTime + 0.15
+  );
+
+  osc.start(audioCtx.currentTime);
+  osc.stop(audioCtx.currentTime + 0.15);
+}
+
+function playHurtSound() {
+
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.type = 'sawtooth';
+
+  osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+
+  osc.frequency.exponentialRampToValueAtTime(
+    150,
+    audioCtx.currentTime + 0.5
+  );
+
+  gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    audioCtx.currentTime + 0.5
+  );
+
+  osc.start(audioCtx.currentTime);
+  osc.stop(audioCtx.currentTime + 0.5);
+}
+
+function playGameOverSound() {
+
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  [
+    { freq: 523, start: 0, dur: 0.18 },
+    { freq: 494, start: 0.2, dur: 0.18 },
+    { freq: 440, start: 0.4, dur: 0.18 },
+    { freq: 392, start: 0.6, dur: 0.4 },
+    { freq: 330, start: 1.1, dur: 0.6 }
+
+  ].forEach(({ freq, start, dur }) => {
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.type = 'square';
+
+    osc.frequency.setValueAtTime(
+      freq,
+      audioCtx.currentTime + start
+    );
+
+    gain.gain.setValueAtTime(
+      0.22,
+      audioCtx.currentTime + start
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      audioCtx.currentTime + start + dur
+    );
+
+    osc.start(audioCtx.currentTime + start);
+    osc.stop(audioCtx.currentTime + start + dur);
+  });
+}
+
+function playWinSound() {
+
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  [
+    { freq: 523, start: 0, dur: 0.12 },
+    { freq: 659, start: 0.13, dur: 0.12 },
+    { freq: 784, start: 0.26, dur: 0.12 },
+    { freq: 1047, start: 0.39, dur: 0.25 }
+
+  ].forEach(({ freq, start, dur }) => {
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.type = 'square';
+
+    osc.frequency.setValueAtTime(
+      freq,
+      audioCtx.currentTime + start
+    );
+
+    gain.gain.setValueAtTime(
+      0.22,
+      audioCtx.currentTime + start
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      audioCtx.currentTime + start + dur
+    );
+
+    osc.start(audioCtx.currentTime + start);
+    osc.stop(audioCtx.currentTime + start + dur);
+  });
+}
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 1000;
+canvas.height = 400;
+
+const bgMusic = document.getElementById("bgMusic");
+bgMusic.volume = 0.4;
+
+const gravity = 0.5;
+const worldWidth = 5500;
+
+let gameOver = false;
+let win = false;
+let cameraX = 0;
+let musicStarted = false;
+let endSoundPlayed = false;
+
+const marioImg = new Image();
+marioImg.src = "image/2325364_93080.gif";
+
+const gameImg = new Image();
+gameImg.src = "image/gamy.png";
+
+const winImg = new Image();
+winImg.src = "image/You.png";
+
+const player = {
+  x:100,
+  y:250,
+  width:100,
+  height:100,
+  velocityX:0,
+  velocityY:0,
+  speed:7,
+  jumping:false
+};
+
+const ground = {
+  y:350,
+  height:50
+};
+
+/* HUECOS */
+
+const lavaPits = [
+  { x:1400, width:200 }
+];
+
+const icePits = [
+  { x:3600, width:220 }
+];
+
+/* OBSTACULOS */
+
+const obstacles = [
+
+  { x:500, y:290, width:80, height:60 },
+  { x:1000, y:280, width:90, height:70 },
+
+  { x:1800, y:300, width:80, height:50 },
+  { x:3200, y:290, width:80, height:60 },
+
+  { x:3900, y:270, width:100, height:80, ice:true },
+  { x:4400, y:280, width:90, height:70, ice:true },
+  { x:4900, y:290, width:80, height:60, ice:true }
+];
+
+const coins = [
+
+  { x:300, y:250, collected:false },
+  { x:800, y:250, collected:false },
+  { x:1500, y:200, collected:false },
+  { x:2200, y:250, collected:false },
+  { x:3500, y:250, collected:false },
+  { x:4000, y:220, collected:false },
+  { x:4600, y:220, collected:false },
+  { x:5000, y:220, collected:false }
+];
+
+const enemies = [
+
+  { x:700, y:310, width:50, height:40, speed:2, dir:-1, type:'normal', minX:0, maxX:1300 },
+  { x:400, y:310, width:50, height:40, speed:2, dir:1, type:'normal', minX:0, maxX:1300 },
+
+  { x:1650, y:308, width:52, height:42, speed:3, dir:1, type:'fire', minX:1600, maxX:3600 },
+  { x:2450, y:308, width:52, height:42, speed:2, dir:-1, type:'fire', minX:1600, maxX:3600 },
+
+  { x:4100, y:310, width:52, height:40, speed:2, dir:1, type:'ice', minX:3900, maxX:5500 },
+  { x:4700, y:310, width:52, height:40, speed:3, dir:-1, type:'ice', minX:3900, maxX:5500 }
+];
+
+let score = 0;
+
+const keys = {};
+
+function startMusic(){
+
+  if(!musicStarted){
+
+    musicStarted = true;
+
+    if(audioCtx.state === 'suspended'){
+      audioCtx.resume();
+    }
+
+    bgMusic.play().catch(err => console.log(err));
+  }
+}
+
+function stopMusic(){
+
+  bgMusic.pause();
+  bgMusic.currentTime = 0;
+}
+
+document.addEventListener("keydown", e => {
+
+  keys[e.key] = true;
+
+  startMusic();
+
+  if((e.key === " " || e.key === "ArrowUp") && !player.jumping){
+
+    player.velocityY = -14;
+    player.jumping = true;
+
+    playJumpSound();
+  }
+
+  if(e.key.toLowerCase() === "r" && (gameOver || win)){
+    location.reload();
+  }
+});
+
+document.addEventListener("keyup", e => {
+  keys[e.key] = false;
+});
+
+canvas.addEventListener("click", startMusic);
+
+function checkCollision(a,b){
+
+  return(
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+  );
+}
+
+function inPit(pits){
+
+  return pits.some(p =>
+    player.x + player.width > p.x &&
+    player.x < p.x + p.width
+  );
+}
+
+function getZone(){
+
+  if(player.x >= 3900) return 'ice';
+
+  if(player.x >= 1600 && player.x < 3900) return 'lava';
+
+  return 'normal';
+}
+
+const particles = [];
+
+function spawnCoinParticle(x,y){
+
+  particles.push({
+    x,
+    y,
+    vy:-1.5,
+    alpha:1,
+    life:60
+  });
+}
+
+function update(){
+
+  if(gameOver || win){
+
+    if(!endSoundPlayed){
+
+      endSoundPlayed = true;
+
+      stopMusic();
+
+      if(gameOver){
+        playGameOverSound();
+      }
+
+      if(win){
+        playWinSound();
+      }
+    }
+
+    return;
+  }
+
+  if(keys["ArrowRight"]){
+    player.velocityX = player.speed;
+  }
+  else if(keys["ArrowLeft"]){
+    player.velocityX = -player.speed;
+  }
+  else{
+    player.velocityX = 0;
+  }
+
+  player.x += player.velocityX;
+
+  player.velocityY += gravity;
+  player.y += player.velocityY;
+
+  const fallingInLava = inPit(lavaPits);
+  const fallingInIce = inPit(icePits);
+
+  /* suelo */
+
+  if(
+    !fallingInLava &&
+    !fallingInIce &&
+    player.y + player.height >= ground.y
+  ){
+
+    player.y = ground.y - player.height;
+    player.velocityY = 0;
+    player.jumping = false;
+  }
+
+  /* TELEPORT LAVA */
+
+  if(fallingInLava && player.y > canvas.height){
+
+    player.x = 1700;
+    player.y = 80;
+    player.velocityY = 0;
+  }
+
+  /* TELEPORT HIELO */
+
+  if(fallingInIce && player.y > canvas.height){
+
+    player.x = 4100;
+    player.y = 80;
+    player.velocityY = 0;
+  }
+
+  obstacles.forEach(obs => {
+
+    /* atravesar bloque = perder */
+
+    if(
+      player.x > obs.x &&
+      player.x + player.width < obs.x + obs.width &&
+      player.y > obs.y &&
+      player.y + player.height < obs.y + obs.height
+    ){
+
+      gameOver = true;
+      playHurtSound();
+    }
+
+    const overlapX =
+      player.x + player.width > obs.x &&
+      player.x < obs.x + obs.width;
+
+    const overlapY =
+      player.y + player.height > obs.y &&
+      player.y < obs.y + obs.height;
+
+    if(!overlapX || !overlapY) return;
+
+    const penLeft = (player.x + player.width) - obs.x;
+    const penRight = (obs.x + obs.width) - player.x;
+    const penTop = (player.y + player.height) - obs.y;
+    const penBottom = (obs.y + obs.height) - player.y;
+
+    if(Math.min(penTop, penBottom) <= Math.min(penLeft, penRight)){
+
+      if(penTop < penBottom){
+
+        player.y = obs.y - player.height;
+        player.velocityY = 0;
+        player.jumping = false;
+      }
+      else{
+
+        player.y = obs.y + obs.height;
+        player.velocityY = 0;
+      }
+    }
+    else{
+
+      if(penLeft < penRight){
+        player.x = obs.x - player.width;
+      }
+      else{
+        player.x = obs.x + obs.width;
+      }
+
+      player.velocityX = 0;
+    }
+  });
+
+  if(player.x < 0){
+    player.x = 0;
+  }
+
+  if(player.x + player.width > worldWidth){
+    player.x = worldWidth - player.width;
+  }
+
+  cameraX = Math.max(0, player.x - 300);
+
+  enemies.forEach(enemy => {
+
+    enemy.x += enemy.speed * enemy.dir;
+
+    if(
+      enemy.x < enemy.minX ||
+      enemy.x > enemy.maxX - enemy.width
+    ){
+      enemy.dir *= -1;
+    }
+
+    if(checkCollision(player, enemy)){
+
+      playHurtSound();
+      gameOver = true;
+    }
+  });
+
+  coins.forEach(coin => {
+
+    if(
+      !coin.collected &&
+      checkCollision(player, {
+        x:coin.x,
+        y:coin.y,
+        width:20,
+        height:20
+      })
+    ){
+
+      coin.collected = true;
+
+      score += 10;
+
+      playCoinSound();
+
+      spawnCoinParticle(
+        coin.x - cameraX,
+        coin.y
+      );
+    }
+  });
+
+  for(let i = particles.length - 1; i >= 0; i--){
+
+    const p = particles[i];
+
+    p.y += p.vy;
+    p.alpha -= 1 / p.life;
+    p.life--;
+
+    if(p.life <= 0){
+      particles.splice(i,1);
+    }
+  }
+
+  if(player.x >= worldWidth - 150){
+    win = true;
+  }
+}
+
+/* ENEMIGOS */
+
+function drawNormalEnemy(e){
+
+  ctx.fillStyle = '#2d8b3a';
+
+  ctx.fillRect(
+    e.x + 4,
+    e.y + 10,
+    e.width - 8,
+    e.height - 10
+  );
+
+  ctx.fillStyle = '#1a5c26';
+
+  ctx.beginPath();
+
+  ctx.ellipse(
+    e.x + e.width/2,
+    e.y + 14,
+    e.width/2 - 4,
+    14,
+    0,
+    0,
+    Math.PI*2
+  );
+
+  ctx.fill();
+
+  ctx.fillStyle = '#fff';
+
+  ctx.fillRect(e.x + 12, e.y + 10, 8, 4);
+  ctx.fillRect(e.x + e.width - 20, e.y + 10, 8, 4);
+
+  ctx.fillStyle = '#000';
+
+  ctx.fillRect(e.x + 14, e.y + 11, 4, 4);
+  ctx.fillRect(e.x + e.width - 18, e.y + 11, 4, 4);
+}
+
+function drawFireEnemy(e){
+
+  const grad = ctx.createRadialGradient(
+    e.x + e.width/2,
+    e.y + e.height/2,
+    4,
+    e.x + e.width/2,
+    e.y + e.height/2,
+    e.width/2
+  );
+
+  grad.addColorStop(0, '#ffcc00');
+  grad.addColorStop(0.5, '#ff4400');
+  grad.addColorStop(1, '#880000');
+
+  ctx.fillStyle = grad;
+
+  ctx.beginPath();
+
+  ctx.ellipse(
+    e.x + e.width/2,
+    e.y + e.height/2,
+    e.width/2,
+    e.height/2,
+    0,
+    0,
+    Math.PI*2
+  );
+
+  ctx.fill();
+
+  ctx.fillStyle = '#ff2200';
+
+  ctx.beginPath();
+  ctx.arc(e.x + 14, e.y + 18, 3, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(e.x + e.width - 14, e.y + 18, 3, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawIceEnemy(e){
+
+  ctx.fillStyle = '#bfefff';
+
+  ctx.beginPath();
+
+  ctx.roundRect(
+    e.x,
+    e.y,
+    e.width,
+    e.height,
+    10
+  );
+
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+
+  ctx.stroke();
+
+  ctx.fillStyle = '#003366';
+
+  ctx.beginPath();
+  ctx.arc(e.x + 14, e.y + 16, 3, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(e.x + e.width - 14, e.y + 16, 3, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function draw(){
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  const zone = getZone();
+
+  let skyColor;
+
+  if(zone === 'ice'){
+    skyColor = '#b8e4f9';
+  }
+  else if(zone === 'lava'){
+    skyColor = '#3a0a00';
+  }
+  else{
+    skyColor = '#6ab0de';
+  }
+
+  ctx.fillStyle = skyColor;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.save();
+
+  ctx.translate(-cameraX,0);
+
+  /* SUELO NORMAL */
+
+  ctx.fillStyle = '#5d8a2e';
+  ctx.fillRect(0, ground.y, 1400, ground.height);
+
+  ctx.fillStyle = '#7ab840';
+  ctx.fillRect(0, ground.y, 1400, 8);
+
+  /* SUELO LAVA */
+
+  ctx.fillStyle = '#3a0000';
+  ctx.fillRect(1600, ground.y, 2000, ground.height);
+
+  ctx.fillStyle = '#660000';
+  ctx.fillRect(1600, ground.y, 2000, 8);
+
+  /* SUELO HIELO */
+
+  ctx.fillStyle = '#a8d8ea';
+  ctx.fillRect(3900, ground.y, worldWidth - 3900, ground.height);
+
+  ctx.fillStyle = '#c8ecf8';
+  ctx.fillRect(3900, ground.y, worldWidth - 3900, 8);
+
+  /* HUECOS LAVA */
+
+  const lavaGrad = ctx.createLinearGradient(
+    0,
+    ground.y,
+    0,
+    ground.y + ground.height
+  );
+
+  lavaGrad.addColorStop(0, '#ff6600');
+  lavaGrad.addColorStop(1, '#cc2200');
+
+  ctx.fillStyle = lavaGrad;
+
+  lavaPits.forEach(pit => {
+
+    ctx.fillRect(
+      pit.x,
+      ground.y,
+      pit.width,
+      ground.height
+    );
+  });
+
+  /* HUECOS HIELO */
+
+  const iceGrad = ctx.createLinearGradient(
+    0,
+    ground.y,
+    0,
+    ground.y + ground.height
+  );
+
+  iceGrad.addColorStop(0, '#ffffff');
+  iceGrad.addColorStop(1, '#99e6ff');
+
+  ctx.fillStyle = iceGrad;
+
+  icePits.forEach(pit => {
+
+    ctx.fillRect(
+      pit.x,
+      ground.y,
+      pit.width,
+      ground.height
+    );
+  });
+
+  /* BLOQUES */
+
+  obstacles.forEach(o => {
+
+    if(o.ice){
+
+      const iceG = ctx.createLinearGradient(
+        o.x,
+        o.y,
+        o.x,
+        o.y + o.height
+      );
+
+      iceG.addColorStop(0, '#d0f0ff');
+      iceG.addColorStop(1, '#80c8e8');
+
+      ctx.fillStyle = iceG;
+
+      ctx.fillRect(
+        o.x,
+        o.y,
+        o.width,
+        o.height
+      );
+    }
+    else{
+
+      ctx.fillStyle = '#8B4513';
+
+      ctx.fillRect(
+        o.x,
+        o.y,
+        o.width,
+        o.height
+      );
+    }
+  });
+
+  enemies.forEach(e => {
+
+    if(e.type === 'fire'){
+      drawFireEnemy(e);
+    }
+    else if(e.type === 'ice'){
+      drawIceEnemy(e);
+    }
+    else{
+      drawNormalEnemy(e);
+    }
+  });
+
+  if(marioImg.complete){
+
+    ctx.drawImage(
+      marioImg,
+      player.x,
+      player.y,
+      player.width,
+      player.height
+    );
+  }
+
+  /* MONEDAS */
+
+  const t = Date.now()/300;
+
+  coins.forEach((coin,i) => {
+
+    if(coin.collected) return;
+
+    const bob = Math.sin(t + i) * 4;
+
+    ctx.save();
+
+    ctx.shadowColor = 'gold';
+    ctx.shadowBlur = 14;
+
+    ctx.fillStyle = 'gold';
+
+    ctx.beginPath();
+
+    ctx.arc(
+      coin.x,
+      coin.y + bob,
+      10,
+      0,
+      Math.PI*2
+    );
+
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  ctx.restore();
+
+  /* PARTICULAS */
+
+  particles.forEach(p => {
+
+    ctx.save();
+
+    ctx.globalAlpha = p.alpha;
+
+    ctx.fillStyle = 'gold';
+
+    ctx.font = "bold 14px 'Press Start 2P'";
+
+    ctx.fillText('+10', p.x, p.y);
+
+    ctx.restore();
+  });
+
+  /* UI */
+
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 4;
+
+  ctx.font = "18px 'Press Start 2P'";
+
+  ctx.strokeText('Puntos: ' + score, 20, 34);
+  ctx.fillText('Puntos: ' + score, 20, 34);
+
+  const zoneName =
+    zone === 'ice'
+      ? '❄ MUNDO HIELO'
+      : zone === 'lava'
+      ? '🔥 MUNDO LAVA'
+      : '🌿 MUNDO 1';
+
+  ctx.font = "10px 'Press Start 2P'";
+
+  ctx.strokeText(zoneName, canvas.width - 240, 34);
+
+  ctx.fillStyle =
+    zone === 'ice'
+      ? '#aef'
+      : zone === 'lava'
+      ? '#fa0'
+      : '#afa';
+
+  ctx.fillText(zoneName, canvas.width - 240, 34);
+
+  /* WIN */
+
+  if(win){
+
+    if(winImg.complete){
+
+      ctx.drawImage(
+        winImg,
+        canvas.width/2 - 150,
+        canvas.height/2 - 100,
+        300,
+        200
+      );
+    }
+  }
+
+  /* GAME OVER */
+
+  if(gameOver){
+
+    if(gameImg.complete){
+
+      ctx.drawImage(
+        gameImg,
+        canvas.width/2 - 150,
+        canvas.height/2 - 100,
+        300,
+        200
+      );
+    }
+  }
+}
+
+function gameLoop(){
+
+  update();
+  draw();
+
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+
+</script>
+
+</body>
+</html>
